@@ -62,6 +62,25 @@ const GOOD_DATA_RE = /^data:image\/(gif|png|jpeg|webp);/
 
 const RECODE_HOSTNAME_FOR = ['http:', 'https:', 'mailto:']
 
+// Bracketed IPv6 host containing a zone identifier (RFC 6874), e.g.
+// `http://[fe80::1%25eth0]/`. mdurl ends the host at the first `%`, so such
+// hosts are swapped for a neutral literal before parsing and restored after.
+// See https://github.com/markdown-it/markdown-it/issues/1223
+//
+// The address part has no `%` and its first `:` is matched once, the zone id
+// allows unreserved chars and escapes only (RFC 6874), and `]` must end the
+// authority, so the pattern stays linear and can't take userinfo for a host.
+const IPV6_ZONE_HOST_RE = /^((?:[a-z][a-z0-9+.-]*:)?\/\/(?:[^/?#@]*@)?)\[([0-9a-f.]*:[0-9a-f:.]*%[\w.~%-]*)\](?=[:/?#]|$)/i
+
+function parseLinkUrl (url: string): { parsed: mdurl.Url, zoneHost: string | null } {
+  const match = IPV6_ZONE_HOST_RE.exec(url)
+
+  if (!match) return { parsed: mdurl.parse(url, true), zoneHost: null }
+
+  const parsed = mdurl.parse(match[1] + '[::]' + url.slice(match[0].length), true)
+  return { parsed, zoneHost: match[2] }
+}
+
 /**
  * Parses Markdown into tokens and renders them to HTML.
  *
@@ -147,7 +166,7 @@ class MarkdownIt {
    */
   normalizeLink (url: string): string {
     // Each url part should be encoded separately, with proper encoder
-    const parsed = mdurl.parse(url, true)
+    const { parsed, zoneHost } = parseLinkUrl(url)
 
     if (parsed.hostname) {
       // Encode hostnames in urls like:
@@ -163,6 +182,9 @@ class MarkdownIt {
       }
     }
 
+    // IPv6 literals are not IDN, restore the zone host as is
+    if (zoneHost !== null) parsed.hostname = zoneHost
+
     if (parsed.auth) parsed.auth = mdurl.encode(parsed.auth)
     if (parsed.hostname) parsed.hostname = mdurl.encode(parsed.hostname)
     if (parsed.pathname) parsed.pathname = mdurl.encode(parsed.pathname)
@@ -176,7 +198,7 @@ class MarkdownIt {
    * Function used to decode link url to a human-readable format`
    */
   normalizeLinkText (url: string): string {
-    const parsed = mdurl.parse(url, true)
+    const { parsed, zoneHost } = parseLinkUrl(url)
 
     if (parsed.hostname) {
       // Encode hostnames in urls like:
@@ -191,6 +213,9 @@ class MarkdownIt {
         } catch (er) { /**/ }
       }
     }
+
+    // IPv6 literals are not IDN, restore the zone host as is
+    if (zoneHost !== null) parsed.hostname = zoneHost
 
     // add '%' to exclude list because of https://github.com/markdown-it/markdown-it/issues/720
     return mdurl.decode(mdurl.format(parsed), mdurl.decode.defaultChars + '%')
