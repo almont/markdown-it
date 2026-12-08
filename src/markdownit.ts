@@ -70,6 +70,8 @@ const RECODE_HOSTNAME_FOR = ['http:', 'https:', 'mailto:']
 // The address part has no `%` and its first `:` is matched once, the zone id
 // allows unreserved chars and escapes only (RFC 6874), and `]` must end the
 // authority, so the pattern stays linear and can't take userinfo for a host.
+// Other forms (zone chars outside that set, multiple `@`, leading spaces) are
+// intentionally left to the default mdurl path.
 const IPV6_ZONE_HOST_RE = /^((?:[a-z][a-z0-9+.-]*:)?\/\/(?:[^/?#@]*@)?)\[([0-9a-f.]*:[0-9a-f:.]*%[\w.~%-]*)\](?=[:/?#]|$)/i
 
 function parseLinkUrl (url: string): { parsed: mdurl.Url, zoneHost: string | null } {
@@ -182,7 +184,7 @@ class MarkdownIt {
       }
     }
 
-    // IPv6 literals are not IDN, restore the zone host as is
+    // Punycode only saw the `[::]` placeholder, put the original zone host back
     if (zoneHost !== null) parsed.hostname = zoneHost
 
     if (parsed.auth) parsed.auth = mdurl.encode(parsed.auth)
@@ -214,7 +216,7 @@ class MarkdownIt {
       }
     }
 
-    // IPv6 literals are not IDN, restore the zone host as is
+    // Punycode only saw the `[::]` placeholder, put the original zone host back
     if (zoneHost !== null) parsed.hostname = zoneHost
 
     // add '%' to exclude list because of https://github.com/markdown-it/markdown-it/issues/720

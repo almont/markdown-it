@@ -107,6 +107,12 @@ IPv6 address literals with a zone identifier (RFC 6874) should keep the host int
 .
 
 .
+[foo](http://[fe80::1%25]/)
+.
+<p><a href="http://[fe80::1%25]/">foo</a></p>
+.
+
+.
 <http://[fe80::1%25eth0]/x>
 .
 <p><a href="http://[fe80::1%25eth0]/x">http://[fe80::1%25eth0]/x</a></p>
